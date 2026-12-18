@@ -1,5 +1,5 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 
-// Configuration d'Astro : pour l'instant, rien de spécial (site statique).
+// Configuration d'Astro
 export default defineConfig({});
