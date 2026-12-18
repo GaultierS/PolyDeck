@@ -8,6 +8,11 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
+  -- Comptes de test (à supprimer avant la mise en ligne)
+  IF lower(NEW.email) IN ('01@pd.test', '02@pd.test') THEN
+    RETURN NEW;
+  END IF;
+
   -- prenom.nom@student.umons.ac.be
   IF lower(NEW.email) ~ '^[^@]+@student\.umons\.ac\.be$' THEN
     RETURN NEW;
