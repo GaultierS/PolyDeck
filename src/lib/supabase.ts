@@ -12,8 +12,13 @@ export async function askAuth(path: string, email: string, password: string) {
 
 // Projection des cartes du joueur
 export async function getUserCards(accessToken: string) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/user_card?select=quantity,card(title,category,rarity)`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/user_card?select=quantity,card_id,card(title,category,rarity)`, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
   });
   return response.json();
+}
+
+// Identifiant du joueur connecté, lu dans le jeton (champ « sub »).
+export function getUserId(accessToken: string) {
+  return JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
 }

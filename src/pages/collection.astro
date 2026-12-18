@@ -8,26 +8,60 @@ import BaseLayout from '../layouts/baseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { getUserCards } from '../lib/supabase';
+  import { getUserCards, getUserId } from '../lib/supabase';
+  import { createListing, getActiveListings } from '../lib/market';
 
   const status = document.getElementById('status') as HTMLElement;
   const cardList = document.getElementById('cardList') as HTMLElement;
 
-  // Jeton de connexion, sauvegardé par la page de connexion
+  // Jeton de connexion, sauvegardé par la page de connexion.
   const accessToken = localStorage.getItem('accessToken');
+
+  // Prix proposé selon le mode : price d'achat en vente, price de départ en enchère.
+  const basePrice: Record<string, number> = { sale: 50, auction: 20 };
 
   if (!accessToken) {
     status.textContent = 'Connecte-toi pour voir ta collection.';
   } else {
     const cards = await getUserCards(accessToken);
+    const listings = await getActiveListings(accessToken);
+    const userId = getUserId(accessToken);
 
-    if (!Array.isArray(cards)) {
+    if (!Array.isArray(cards) || !Array.isArray(listings)) {
       status.textContent = 'Session expirée, reconnecte-toi.';
     } else {
-      // Une ligne par carte possédée
+      // Une ligne par carte possédée.
       for (const row of cards) {
         const item = document.createElement('li');
-        item.textContent = `${row.quantity} x ${row.card.title} (${row.card.category}, ${row.card.rarity})`;
+        const text = document.createElement('span');
+        const onSale = listings.filter((offer) => offer.card_id === row.card_id && offer.seller_id === userId).length;
+        text.textContent = `${row.quantity} x ${row.card.title} (${row.card.category}, ${row.card.rarity})${onSale > 0 ? ` - ${onSale} en vente` : ''} `;
+
+        const mode = document.createElement('select');
+        mode.append(new Option('Vente', 'sale'), new Option('Enchère', 'auction'));
+
+        const price = document.createElement('input');
+        price.type = 'number';
+        price.min = '1';
+        price.value = String(basePrice.sale);
+
+        mode.addEventListener('change', () => {
+          price.value = String(basePrice[mode.value]);
+        });
+
+        const button = document.createElement('button');
+        button.textContent = 'Mettre en vente';
+        button.disabled = onSale >= row.quantity;
+        button.addEventListener('click', async () => {
+          const response = await createListing(accessToken, row.card_id, mode.value, Number(price.value));
+          if (response.message) {
+            status.textContent = response.message;
+          } else {
+            location.reload();
+          }
+        });
+
+        item.append(text, mode, price, button);
         cardList.appendChild(item);
       }
     }

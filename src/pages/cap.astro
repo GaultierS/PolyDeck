@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../layouts/baseLayout.astro';
+---
+<BaseLayout title="Centrale d'Achat PolyDeck">
+  <h1>Centrale d'Achat PolyDeck</h1>
+  <p id="status"></p>
+  <ul id="offers"></ul>
+</BaseLayout>
+
+<script>
+  import { getMarketListings, buyListing, getNextBid, placeBid } from '../lib/market';
+  import { getUserId } from '../lib/supabase';
+
+  const status = document.getElementById('status') as HTMLElement;
+  const offerList = document.getElementById('offers') as HTMLElement;
+
+  // Jeton de connexion, sauvegardé par la page de connexion.
+  const accessToken = localStorage.getItem('accessToken');
+
+  // Affiche les offres : un bouton « Acheter » pour les ventes, « Enchérir » pour les enchères.
+  async function render(token: string) {
+    const offers = await getMarketListings(token);
+    const userId = getUserId(token);
+    offerList.replaceChildren();
+
+    if (!Array.isArray(offers)) {
+      status.textContent = 'Session expirée, reconnecte-toi.';
+      return;
+    }
+    if (offers.length === 0) {
+      status.textContent = 'Aucune carte en vente pour le moment.';
+      return;
+    }
+
+    for (const offer of offers) {
+      const item = document.createElement('li');
+      const text = document.createElement('span');
+      item.append(text);
+
+      if (offer.seller_id === userId) {
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'} `;
+      } else if (offer.mode === 'sale') {
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella `;
+
+        const button = document.createElement('button');
+        button.textContent = 'Acheter';
+        button.addEventListener('click', async () => {
+          const response = await buyListing(token, offer.id);
+          if (response && response.message) {
+            status.textContent = response.message;
+            return;
+          }
+          status.textContent = 'Carte achetée !';
+          render(token);
+        });
+        item.append(button);
+      } else {
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella, mise minimum `;
+
+        const amount = document.createElement('input');
+        amount.type = 'number';
+        amount.min = '1';
+        amount.value = String(await getNextBid(token, offer.id));
+
+        const button = document.createElement('button');
+        button.textContent = 'Enchérir';
+        button.addEventListener('click', async () => {
+          const response = await placeBid(token, offer.id, Number(amount.value));
+          if (response && response.message) {
+            status.textContent = response.message;
+            return;
+          }
+          status.textContent = 'Mise enregistrée !';
+          render(token);
+        });
+        item.append(amount, button);
+      }
+
+      offerList.appendChild(item);
+    }
+  }
+
+  if (!accessToken) {
+    status.textContent = 'Connecte-toi pour accéder à la centrale.';
+  } else {
+    render(accessToken);
+  }
+</script>
