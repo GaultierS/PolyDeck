@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/baseLayout.astro';
+---
+<BaseLayout title="Collection">
+  <h1>Ma collection</h1>
+  <p id="status"></p>
+  <ul id="cardList"></ul>
+</BaseLayout>
+
+<script>
+  import { getUserCards } from '../lib/supabase';
+
+  const status = document.getElementById('status') as HTMLElement;
+  const cardList = document.getElementById('cardList') as HTMLElement;
+
+  // Jeton de connexion, sauvegardé par la page de connexion
+  const accessToken = localStorage.getItem('accessToken');
+
+  if (!accessToken) {
+    status.textContent = 'Connecte-toi pour voir ta collection.';
+  } else {
+    const cards = await getUserCards(accessToken);
+
+    if (!Array.isArray(cards)) {
+      status.textContent = 'Session expirée, reconnecte-toi.';
+    } else {
+      // Une ligne par carte possédée
+      for (const row of cards) {
+        const item = document.createElement('li');
+        item.textContent = `${row.quantity} x ${row.card.title} (${row.card.category}, ${row.card.rarity})`;
+        cardList.appendChild(item);
+      }
+    }
+  }
+</script>

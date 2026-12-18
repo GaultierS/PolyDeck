@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/baseLayout.astro';
+---
+<BaseLayout title="Connexion">
+  <h1>Connexion</h1>
+  <!-- Joueur non connecté -->
+  <form id="loginForm">
+    <input type="email" id="email" placeholder="prenom.nom@student.umons.ac.be" required />
+    <input type="password" id="password" placeholder="Mot de passe" minlength="6" required />
+    <button type="button" id="loginButton">Se connecter</button>
+    <button type="button" id="signupButton">S'inscrire</button>
+  </form>
+  <p id="message"></p>
+
+  <!-- Joueur connecté -->
+  <div id="loggedBox" hidden>
+    <p id="welcome"></p>
+    <button type="button" id="logoutButton">Se déconnecter</button>
+  </div>
+</BaseLayout>
+
+<script>
+  import { askAuth } from '../lib/supabase';
+  import { traduire } from '../lib/messages';
+
+  const message = document.getElementById('message') as HTMLElement;
+  const form = document.getElementById('loginForm') as HTMLElement;
+  const loggedBox = document.getElementById('loggedBox') as HTMLElement;
+  const welcome = document.getElementById('welcome') as HTMLElement;
+
+  // Affichage du bloc de connexion ou connecté
+  function showLoggedIn() {
+    form.hidden = true;
+    loggedBox.hidden = false;
+    welcome.textContent = `Connecté en tant que ${localStorage.getItem('userEmail')}`;
+    message.textContent = '';
+  }
+  if (localStorage.getItem('accessToken')) {
+    showLoggedIn();
+  }
+
+  // Lit les champs du formulaire
+  function readForm() {
+    return {
+      email: (document.getElementById('email') as HTMLInputElement).value,
+      password: (document.getElementById('password') as HTMLInputElement).value,
+    };
+  }
+
+  // Bouton « Se connecter »
+  (document.getElementById('loginButton') as HTMLElement).addEventListener('click', async () => {
+    const { email, password } = readForm();
+    const data = await askAuth('token?grant_type=password', email, password);
+    if (data.access_token) {
+      // Garde la session pour les pages suivantes
+      localStorage.setItem('accessToken', data.access_token);
+      localStorage.setItem('userEmail', data.user.email);
+      showLoggedIn();
+    } else {
+      message.textContent = traduire(data.msg || data.message || data.error_description);
+    }
+  });
+
+  // Bouton « Se déconnecter »
+  (document.getElementById('logoutButton') as HTMLElement).addEventListener('click', () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('userEmail');
+    location.reload();
+  });
+
+  // Bouton « S'inscrire »
+  (document.getElementById('signupButton') as HTMLElement).addEventListener('click', async () => {
+    const { email, password } = readForm();
+    const data = await askAuth('signup', email, password);
+    if (data.id) {
+      message.textContent = "Si cette adresse est nouvelle, un e-mail de confirmation vient d'être envoyé. Sinon, connectez-vous.";
+    } else {
+      message.textContent = traduire(data.msg || data.message || data.error_description || data.error);
+    }
+  });
+</script>

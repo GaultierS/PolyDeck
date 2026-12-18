@@ -1,0 +1,19 @@
+import { supabaseUrl, supabaseKey } from './config';
+
+// Envoie l'e-mail et le mot de passe à Supabase Auth
+export async function askAuth(path: string, email: string, password: string) {
+  const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
+    method: 'POST',
+    headers: { apikey: supabaseKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  return response.json();
+}
+
+// Projection des cartes du joueur
+export async function getUserCards(accessToken: string) {
+  const response = await fetch(`${supabaseUrl}/rest/v1/user_card?select=quantity,card(title,category,rarity)`, {
+    headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
+  });
+  return response.json();
+}
