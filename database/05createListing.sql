@@ -6,14 +6,13 @@ CREATE TABLE listing (
   card_id INT NOT NULL REFERENCES card(id),
   mode TEXT NOT NULL CHECK (mode IN ('sale', 'auction')),
   price INT NOT NULL CHECK (price > 0),
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'expired')),
   ends_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '2 days'
 );
 
 -- Sécurité. Tous les joueurs connectés voient les offres en cours, personne ne les modifie directement.
--- L'heure est celle du serveur (now()), donc elle ne peut pas être changée sur le PC d'un joueur.
 ALTER TABLE listing ENABLE ROW LEVEL SECURITY;
-CREATE POLICY listing_read ON listing FOR SELECT USING (status = 'active' AND ends_at > now());
+CREATE POLICY listing_read ON listing FOR SELECT USING (status = 'active');
 GRANT SELECT ON listing TO authenticated;
 
 -- Met une carte de la collection en vente. Une vente dure 2 jours, une enchère dure p_hours heures.
@@ -28,12 +27,12 @@ DECLARE
   owned INT;
   new_id INT;
 BEGIN
-  -- Cartes possédées, moins celles déjà en vente et non expirées
+  -- Cartes possédées, moins celles déjà en vente
   SELECT quantity INTO owned FROM user_card WHERE user_id = auth.uid() AND card_id = p_card_id;
 
   IF owned IS NULL OR owned - (
     SELECT count(*) FROM listing
-    WHERE seller_id = auth.uid() AND card_id = p_card_id AND status = 'active' AND ends_at > now()
+    WHERE seller_id = auth.uid() AND card_id = p_card_id AND status = 'active'
   ) < 1 THEN
     RAISE EXCEPTION 'Carte non disponible.';
   END IF;

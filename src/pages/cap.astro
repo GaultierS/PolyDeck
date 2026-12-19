@@ -17,10 +17,19 @@ import BaseLayout from '../layouts/baseLayout.astro';
   // Jeton de connexion, sauvegardé par la page de connexion.
   const accessToken = localStorage.getItem('accessToken');
 
-  // Heures restantes avant la fin de l'offre. Affichage seulement : le serveur vérifie la vraie date.
-  function hoursLeft(endsAt: string) {
-    return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 3600000));
+  // Temps restant avant la fin, au format « 3:05:09 ». Affichage seulement : le serveur vérifie la vraie date.
+  function timeLeft(endsAt: string) {
+    const seconds = Math.max(0, Math.floor((new Date(endsAt).getTime() - Date.now()) / 1000));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
   }
+
+  // Met à jour le compte à rebours de chaque offre chaque seconde.
+  setInterval(() => {
+    document.querySelectorAll<HTMLElement>('[data-ends-at]').forEach((clock) => {
+      clock.textContent = timeLeft(clock.dataset.endsAt as string);
+    });
+  }, 1000);
 
   // Affiche les offres : un bouton « Acheter » pour les ventes, « Enchérir » pour les enchères.
   async function render(token: string) {
@@ -40,13 +49,15 @@ import BaseLayout from '../layouts/baseLayout.astro';
     for (const offer of offers) {
       const item = document.createElement('li');
       const text = document.createElement('span');
-      const endsIn = ` - fin dans ${hoursLeft(offer.ends_at)} h `;
-      item.append(text);
+      const clock = document.createElement('span');
+      clock.dataset.endsAt = offer.ends_at;
+      clock.textContent = timeLeft(offer.ends_at);
+      item.append(text, ' - fin dans ', clock, ' ');
 
       if (offer.seller_id === userId) {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}${endsIn}`;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}`;
       } else if (offer.mode === 'sale') {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella${endsIn}`;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella`;
 
         const button = document.createElement('button');
         button.textContent = 'Acheter';
@@ -57,11 +68,12 @@ import BaseLayout from '../layouts/baseLayout.astro';
             return;
           }
           status.textContent = 'Carte achetée !';
+          window.dispatchEvent(new Event('stella-change'));
           render(token);
         });
         item.append(button);
       } else {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella${endsIn}mise minimum `;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella, mise minimum `;
 
         const amount = document.createElement('input');
         amount.type = 'number';
@@ -77,6 +89,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
             return;
           }
           status.textContent = 'Mise enregistrée !';
+          window.dispatchEvent(new Event('stella-change'));
           render(token);
         });
         item.append(amount, button);

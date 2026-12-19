@@ -14,10 +14,16 @@
   // Jeton de connexion, sauvegardé par la page de connexion
   const accessToken = localStorage.getItem('accessToken');
 
-  if (accessToken) {
-    const balance = await getMyStella(accessToken);
-    if (typeof balance === 'number') {
-      stella.textContent = `${balance} Stella`;
+  // Affiche le solde. Relancée après chaque achat ou mise (événement « stella-change »).
+  async function showStella() {
+    if (accessToken) {
+      const balance = await getMyStella(accessToken);
+      if (typeof balance === 'number') {
+        stella.textContent = `${balance} Stella`;
+      }
     }
   }
+
+  window.addEventListener('stella-change', showStella);
+  showStella();
 </script>

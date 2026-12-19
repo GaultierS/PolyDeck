@@ -1,4 +1,5 @@
 -- Mises sur les enchères. Chaque mise doit dépasser la précédente de 15 %, arrondi au supérieur.
+-- Les Stella sont débitées à la mise, et rendues au joueur dépassé.
 
 CREATE TABLE bid (
   id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -34,7 +35,7 @@ BEGIN
 END;
 $$;
 
--- Place une mise sur une enchère. Le solde n'est pas débité ici : seulement vérifié.
+-- Place une mise : débite le joueur, puis rend la mise précédente à celui qui était dépassé.
 CREATE OR REPLACE FUNCTION place_bid(p_listing_id INT, p_amount INT)
 RETURNS VOID
 LANGUAGE plpgsql
@@ -44,7 +45,8 @@ AS $$
 DECLARE
   item listing%ROWTYPE;
   buyer_stella INT;
-  committed INT;
+  previous_bidder UUID;
+  previous_amount INT;
   minimum INT;
 BEGIN
   SELECT * INTO item FROM listing
@@ -58,8 +60,11 @@ BEGIN
     RAISE EXCEPTION 'Tu ne peux pas enchérir sur ta propre carte.';
   END IF;
 
-  -- Pas de mise sur sa propre meilleure mise.
-  IF (SELECT bidder_id FROM bid WHERE listing_id = p_listing_id ORDER BY amount DESC LIMIT 1) = auth.uid() THEN
+  -- Mise la plus haute actuelle
+  SELECT bidder_id, amount INTO previous_bidder, previous_amount
+  FROM bid WHERE listing_id = p_listing_id ORDER BY amount DESC LIMIT 1;
+
+  IF previous_bidder = auth.uid() THEN
     RAISE EXCEPTION 'Tu as déjà la meilleure mise.';
   END IF;
 
@@ -71,18 +76,17 @@ BEGIN
   INSERT INTO player_wallet (user_id) VALUES (auth.uid())
   ON CONFLICT (user_id) DO NOTHING;
 
-  SELECT stella INTO buyer_stella FROM player_wallet WHERE user_id = auth.uid();
-
-  -- Stella déjà engagées dans les enchères où le joueur est la meilleure mise.
-  SELECT coalesce(sum(top.amount), 0) INTO committed FROM (
-    SELECT DISTINCT ON (listing_id) listing_id, bidder_id, amount
-    FROM bid ORDER BY listing_id, amount DESC
-  ) top
-  JOIN listing l ON l.id = top.listing_id
-  WHERE top.bidder_id = auth.uid() AND l.status = 'active';
-
-  IF buyer_stella - committed < p_amount THEN
+  SELECT stella INTO buyer_stella FROM player_wallet WHERE user_id = auth.uid() FOR UPDATE;
+  IF buyer_stella < p_amount THEN
     RAISE EXCEPTION 'Stella insuffisantes.';
+  END IF;
+
+  -- Débit de la nouvelle mise
+  UPDATE player_wallet SET stella = stella - p_amount WHERE user_id = auth.uid();
+
+  -- Remboursement de la mise précédente
+  IF previous_bidder IS NOT NULL THEN
+    UPDATE player_wallet SET stella = stella + previous_amount WHERE user_id = previous_bidder;
   END IF;
 
   INSERT INTO bid (listing_id, bidder_id, amount) VALUES (p_listing_id, auth.uid(), p_amount);
