@@ -19,15 +19,24 @@ import BaseLayout from '../layouts/baseLayout.astro';
 
   // Temps restant avant la fin, au format « 3:05:09 ». Affichage seulement : le serveur vérifie la vraie date.
   function timeLeft(endsAt: string) {
-    const seconds = Math.max(0, Math.floor((new Date(endsAt).getTime() - Date.now()) / 1000));
+    const seconds = Math.floor((new Date(endsAt).getTime() - Date.now()) / 1000);
+    if (seconds <= 0) {
+      return 'Terminée';
+    }
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+  }
+
+  // « fin dans 0:05:00 », ou « Terminée ».
+  function clockText(endsAt: string) {
+    const time = timeLeft(endsAt);
+    return time === 'Terminée' ? time : `fin dans ${time}`;
   }
 
   // Met à jour le compte à rebours de chaque offre chaque seconde.
   setInterval(() => {
     document.querySelectorAll<HTMLElement>('[data-ends-at]').forEach((clock) => {
-      clock.textContent = timeLeft(clock.dataset.endsAt as string);
+      clock.textContent = clockText(clock.dataset.endsAt as string);
     });
   }, 1000);
 
@@ -51,8 +60,8 @@ import BaseLayout from '../layouts/baseLayout.astro';
       const text = document.createElement('span');
       const clock = document.createElement('span');
       clock.dataset.endsAt = offer.ends_at;
-      clock.textContent = timeLeft(offer.ends_at);
-      item.append(text, ' - fin dans ', clock, ' ');
+      clock.textContent = clockText(offer.ends_at);
+      item.append(text, ' - ', clock, ' ');
 
       if (offer.seller_id === userId) {
         text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}`;
