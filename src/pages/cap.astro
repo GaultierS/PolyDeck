@@ -8,7 +8,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { getMarketListings, buyListing, getNextBid, placeBid } from '../lib/market';
+  import { getActiveListings, buyListing, getNextBid, placeBid } from '../lib/market';
   import { getUserId } from '../lib/supabase';
 
   const status = document.getElementById('status') as HTMLElement;
@@ -19,7 +19,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
 
   // Affiche les offres : un bouton « Acheter » pour les ventes, « Enchérir » pour les enchères.
   async function render(token: string) {
-    const offers = await getMarketListings(token);
+    const offers = await getActiveListings(token);
     const userId = getUserId(token);
     offerList.replaceChildren();
 

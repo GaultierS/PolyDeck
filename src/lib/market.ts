@@ -1,13 +1,5 @@
 import { supabaseUrl, supabaseKey } from './config';
 
-// Offres en cours (ventes et enchères), avec le nom de la carte.
-export async function getMarketListings(accessToken: string) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/listing?select=id,seller_id,mode,price,card(title,category,rarity)&status=eq.active`, {
-    headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
-  });
-  return response.json();
-}
-
 // Achète une offre avec la fonction SQL buy_listing.
 // Succès : Supabase renvoie une réponse vide. Erreur : un message (texte en français).
 export async function buyListing(accessToken: string, listingId: number) {
@@ -22,9 +14,9 @@ export async function buyListing(accessToken: string, listingId: number) {
   return response.json();
 }
 
-// Toutes les offres en cours : la page garde celles du joueur connecté.
+// Toutes les offres en cours (ventes et enchères), avec le nom de la carte.
 export async function getActiveListings(accessToken: string) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/listing?select=card_id,seller_id&status=eq.active`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/listing?select=id,seller_id,card_id,mode,price,card(title,category,rarity)&status=eq.active`, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
   });
   return response.json();
