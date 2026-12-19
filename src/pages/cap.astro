@@ -9,6 +9,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
 
 <script>
   import { getActiveListings, buyListing, getNextBid, placeBid } from '../lib/market';
+  import { categoryLabel } from '../lib/boosters';
   import { getUserId } from '../lib/supabase';
 
   const status = document.getElementById('status') as HTMLElement;
@@ -16,6 +17,15 @@ import BaseLayout from '../layouts/baseLayout.astro';
 
   // Jeton de connexion, sauvegardé par la page de connexion.
   const accessToken = localStorage.getItem('accessToken');
+
+  // Nom de l'objet d'une offre : une carte, ou un booster.
+  function offerName(offer: any) {
+    if (offer.card) {
+      return `${offer.card.title} (${offer.card.rarity})`;
+    }
+    const booster = offer.user_booster;
+    return booster.category ? `Booster ${categoryLabel[booster.category] ?? booster.category}` : booster.booster_type.name;
+  }
 
   // Temps restant avant la fin, au format « 3:05:09 ». Affichage seulement : le serveur vérifie la vraie date.
   function timeLeft(endsAt: string) {
@@ -51,7 +61,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
       return;
     }
     if (offers.length === 0) {
-      status.textContent = 'Aucune carte en vente pour le moment.';
+      status.textContent = 'Aucune offre pour le moment.';
       return;
     }
 
@@ -64,9 +74,9 @@ import BaseLayout from '../layouts/baseLayout.astro';
       item.append(text, ' - ', clock, ' ');
 
       if (offer.seller_id === userId) {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}`;
+        text.textContent = `${offerName(offer)} : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}`;
       } else if (offer.mode === 'sale') {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella`;
+        text.textContent = `${offerName(offer)} : ${offer.price} Stella`;
 
         const button = document.createElement('button');
         button.textContent = 'Acheter';
@@ -76,13 +86,13 @@ import BaseLayout from '../layouts/baseLayout.astro';
             status.textContent = response.message;
             return;
           }
-          status.textContent = 'Carte achetée !';
+          status.textContent = 'Achat effectué !';
           window.dispatchEvent(new Event('stella-change'));
           render(token);
         });
         item.append(button);
       } else {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella, mise minimum `;
+        text.textContent = `${offerName(offer)} : enchère, départ ${offer.price} Stella, mise minimum `;
 
         const amount = document.createElement('input');
         amount.type = 'number';

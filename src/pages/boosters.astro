@@ -11,7 +11,8 @@ import BaseLayout from '../layouts/baseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { collectBooster, getMyBoosters, openBooster } from '../lib/boosters';
+  import { collectBooster, getMyBoosters, openBooster, categoryLabel } from '../lib/boosters';
+  import { createBoosterListing } from '../lib/market';
 
   const status = document.getElementById('status') as HTMLElement;
   const collectButton = document.getElementById('collectButton') as HTMLButtonElement;
@@ -22,15 +23,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
   // Jeton de connexion, sauvegardé par la page de connexion.
   const accessToken = localStorage.getItem('accessToken');
 
-  // Nom français affiché pour chaque catégorie de carte.
-  const categoryLabel: Record<string, string> = {
-    campus: 'campus',
-    professors: 'professeur',
-    student_circle: 'cercle',
-    student_life: 'vie étudiante',
-  };
-
-  // Affiche les boosters possédés, avec un bouton « Ouvrir » pour chacun.
+  // Affiche les boosters possédés, avec « Ouvrir » et, pour les boosters vendables, la mise en vente.
   async function renderBoosters(token: string) {
     const boosters = await getMyBoosters(token);
     boosterList.replaceChildren();
@@ -58,6 +51,46 @@ import BaseLayout from '../layouts/baseLayout.astro';
         renderBoosters(token);
       });
       item.append(button);
+
+      if (booster.booster_type.sellable) {
+        const mode = document.createElement('select');
+        mode.append(new Option('Vente (2 jours)', 'sale'), new Option('Enchère', 'auction'));
+
+        // Durée d'une enchère, en heures. Désactivée pour une vente.
+        const duration = document.createElement('select');
+        duration.append(
+          new Option('3 h', '3'),
+          new Option('6 h', '6'),
+          new Option('12 h', '12'),
+          new Option('24 h', '24'),
+          new Option('2 jours', '48'),
+        );
+        duration.disabled = true;
+
+        const price = document.createElement('input');
+        price.type = 'number';
+        price.min = '1';
+        price.value = '50';
+
+        mode.addEventListener('change', () => {
+          price.value = mode.value === 'sale' ? '50' : '20';
+          duration.disabled = mode.value === 'sale';
+        });
+
+        const sellButton = document.createElement('button');
+        sellButton.textContent = 'Mettre en vente';
+        sellButton.addEventListener('click', async () => {
+          const response = await createBoosterListing(token, booster.id, mode.value, Number(price.value), Number(duration.value));
+          if (response.message) {
+            status.textContent = response.message;
+          } else {
+            renderBoosters(token);
+          }
+        });
+
+        item.append(mode, duration, price, sellButton);
+      }
+
       boosterList.appendChild(item);
     }
   }

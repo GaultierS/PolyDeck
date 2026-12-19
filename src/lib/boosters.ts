@@ -1,5 +1,13 @@
 import { supabaseUrl, supabaseKey } from './config';
 
+// Nom français affiché pour chaque catégorie de carte.
+export const categoryLabel: Record<string, string> = {
+  campus: 'campus',
+  professors: 'professeur',
+  student_circle: 'cercle',
+  student_life: 'vie étudiante',
+};
+
 // Reçoit un booster (fonction SQL collect_booster). Succès : réponse vide. Erreur : un message.
 export async function collectBooster(accessToken: string) {
   const response = await fetch(`${supabaseUrl}/rest/v1/rpc/collect_booster`, {
@@ -13,9 +21,9 @@ export async function collectBooster(accessToken: string) {
   return response.json();
 }
 
-// Les boosters possédés, avec leur nom.
+// Les boosters possédés, avec leur type et leur catégorie.
 export async function getMyBoosters(accessToken: string) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/user_booster?select=id,booster_type(name)`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/user_booster?select=id,category,booster_type(name,sellable)`, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
   });
   return response.json();
