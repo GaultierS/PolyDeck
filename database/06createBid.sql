@@ -48,7 +48,7 @@ DECLARE
   minimum INT;
 BEGIN
   SELECT * INTO item FROM listing
-  WHERE id = p_listing_id AND status = 'active' AND mode = 'auction'
+  WHERE id = p_listing_id AND status = 'active' AND mode = 'auction' AND ends_at > now()
   FOR UPDATE;
 
   IF NOT FOUND THEN

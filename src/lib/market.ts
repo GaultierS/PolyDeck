@@ -14,19 +14,20 @@ export async function buyListing(accessToken: string, listingId: number) {
   return response.json();
 }
 
-// Toutes les offres en cours (ventes et enchères), avec le nom de la carte.
+// Toutes les offres en cours (ventes et enchères), avec le nom de la carte et la date de fin.
 export async function getActiveListings(accessToken: string) {
-  const response = await fetch(`${supabaseUrl}/rest/v1/listing?select=id,seller_id,card_id,mode,price,card(title,category,rarity)&status=eq.active`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/listing?select=id,seller_id,card_id,mode,price,ends_at,card(title,category,rarity)&status=eq.active`, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
   });
   return response.json();
 }
 
-export async function createListing(accessToken: string, cardId: number, mode: string, price: number) {
+// Met en vente. hours : durée en heures d'une enchère (3, 6, 12, 24 ou 48). Une vente dure 2 jours.
+export async function createListing(accessToken: string, cardId: number, mode: string, price: number, hours: number) {
   const response = await fetch(`${supabaseUrl}/rest/v1/rpc/create_listing`, {
     method: 'POST',
     headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_card_id: cardId, p_mode: mode, p_price: price }),
+    body: JSON.stringify({ p_card_id: cardId, p_mode: mode, p_price: price, p_hours: hours }),
   });
   return response.json();
 }

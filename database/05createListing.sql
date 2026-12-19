@@ -1,4 +1,4 @@
--- Mises en vente. Ventes ou enchères.
+-- Mises en vente. Ventes ou enchères. Une offre a une date de fin.
 
 CREATE TABLE listing (
   id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -6,16 +6,19 @@ CREATE TABLE listing (
   card_id INT NOT NULL REFERENCES card(id),
   mode TEXT NOT NULL CHECK (mode IN ('sale', 'auction')),
   price INT NOT NULL CHECK (price > 0),
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold'))
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold')),
+  ends_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '2 days'
 );
 
--- Sécurité. Tous les joueurs connectés voient les offres, personne ne les modifie directement.
+-- Sécurité. Tous les joueurs connectés voient les offres en cours, personne ne les modifie directement.
+-- L'heure est celle du serveur (now()), donc elle ne peut pas être changée sur le PC d'un joueur.
 ALTER TABLE listing ENABLE ROW LEVEL SECURITY;
-CREATE POLICY listing_read ON listing FOR SELECT USING (true);
+CREATE POLICY listing_read ON listing FOR SELECT USING (status = 'active' AND ends_at > now());
 GRANT SELECT ON listing TO authenticated;
 
--- Met une carte de la collection en vente.
-CREATE OR REPLACE FUNCTION create_listing(p_card_id INT, p_mode TEXT, p_price INT)
+-- Met une carte de la collection en vente. Une vente dure 2 jours, une enchère dure p_hours heures.
+DROP FUNCTION IF EXISTS create_listing(INT, TEXT, INT);
+CREATE OR REPLACE FUNCTION create_listing(p_card_id INT, p_mode TEXT, p_price INT, p_hours INT)
 RETURNS INT
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -25,18 +28,25 @@ DECLARE
   owned INT;
   new_id INT;
 BEGIN
-  -- Cartes possédées, moins celles déjà en vente
+  -- Cartes possédées, moins celles déjà en vente et non expirées
   SELECT quantity INTO owned FROM user_card WHERE user_id = auth.uid() AND card_id = p_card_id;
 
   IF owned IS NULL OR owned - (
     SELECT count(*) FROM listing
-    WHERE seller_id = auth.uid() AND card_id = p_card_id AND status = 'active'
+    WHERE seller_id = auth.uid() AND card_id = p_card_id AND status = 'active' AND ends_at > now()
   ) < 1 THEN
     RAISE EXCEPTION 'Carte non disponible.';
   END IF;
 
-  INSERT INTO listing (seller_id, card_id, mode, price)
-  VALUES (auth.uid(), p_card_id, p_mode, p_price)
+  IF p_mode = 'auction' AND p_hours NOT IN (3, 6, 12, 24, 48) THEN
+    RAISE EXCEPTION 'Durée invalide.';
+  END IF;
+
+  INSERT INTO listing (seller_id, card_id, mode, price, ends_at)
+  VALUES (
+    auth.uid(), p_card_id, p_mode, p_price,
+    now() + make_interval(hours => CASE WHEN p_mode = 'sale' THEN 48 ELSE p_hours END)
+  )
   RETURNING id INTO new_id;
 
   RETURN new_id;
@@ -54,7 +64,7 @@ DECLARE
   item listing%ROWTYPE;
   buyer_stella INT;
 BEGIN
-  SELECT * INTO item FROM listing WHERE id = p_listing_id AND status = 'active' FOR UPDATE;
+  SELECT * INTO item FROM listing WHERE id = p_listing_id AND status = 'active' AND ends_at > now() FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Offre introuvable.';
@@ -93,7 +103,7 @@ END;
 $$;
 
 -- Seuls les joueurs connectés peuvent appeler ces fonctions
-REVOKE ALL ON FUNCTION create_listing(INT, TEXT, INT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION create_listing(INT, TEXT, INT) TO authenticated;
+REVOKE ALL ON FUNCTION create_listing(INT, TEXT, INT, INT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION create_listing(INT, TEXT, INT, INT) TO authenticated;
 REVOKE ALL ON FUNCTION buy_listing(INT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION buy_listing(INT) TO authenticated;

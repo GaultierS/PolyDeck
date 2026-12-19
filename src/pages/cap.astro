@@ -17,6 +17,11 @@ import BaseLayout from '../layouts/baseLayout.astro';
   // Jeton de connexion, sauvegardé par la page de connexion.
   const accessToken = localStorage.getItem('accessToken');
 
+  // Heures restantes avant la fin de l'offre. Affichage seulement : le serveur vérifie la vraie date.
+  function hoursLeft(endsAt: string) {
+    return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 3600000));
+  }
+
   // Affiche les offres : un bouton « Acheter » pour les ventes, « Enchérir » pour les enchères.
   async function render(token: string) {
     const offers = await getActiveListings(token);
@@ -35,12 +40,13 @@ import BaseLayout from '../layouts/baseLayout.astro';
     for (const offer of offers) {
       const item = document.createElement('li');
       const text = document.createElement('span');
+      const endsIn = ` - fin dans ${hoursLeft(offer.ends_at)} h `;
       item.append(text);
 
       if (offer.seller_id === userId) {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'} `;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ta carte, en ${offer.mode === 'sale' ? 'vente' : 'enchère'}${endsIn}`;
       } else if (offer.mode === 'sale') {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella `;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : ${offer.price} Stella${endsIn}`;
 
         const button = document.createElement('button');
         button.textContent = 'Acheter';
@@ -55,7 +61,7 @@ import BaseLayout from '../layouts/baseLayout.astro';
         });
         item.append(button);
       } else {
-        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella, mise minimum `;
+        text.textContent = `${offer.card.title} (${offer.card.rarity}) : enchère, départ ${offer.price} Stella${endsIn}mise minimum `;
 
         const amount = document.createElement('input');
         amount.type = 'number';
