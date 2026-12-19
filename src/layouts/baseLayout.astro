@@ -1,5 +1,6 @@
 ---
 // Mise en page commune : toutes les pages l'utilisent
+import Navbar from '../components/Navbar.astro';
 const { title = 'PolyDeck FPMs' } = Astro.props;
 ---
 <!doctype html>
@@ -10,6 +11,7 @@ const { title = 'PolyDeck FPMs' } = Astro.props;
     <title>{title}</title>
   </head>
   <body>
+    <Navbar />
     <slot />
   </body>
 </html>

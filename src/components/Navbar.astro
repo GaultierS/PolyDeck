@@ -1,0 +1,23 @@
+<nav>
+  <a href="/">Accueil</a><br />
+  <a href="/collection">Collection</a><br />
+  <a href="/cap">CAP</a><br />
+  <a href="/login">Connexion</a><br />
+  <span id="stella"></span>
+</nav>
+
+<script>
+  import { getMyStella } from '../lib/supabase';
+
+  const stella = document.getElementById('stella') as HTMLElement;
+
+  // Jeton de connexion, sauvegardé par la page de connexion
+  const accessToken = localStorage.getItem('accessToken');
+
+  if (accessToken) {
+    const balance = await getMyStella(accessToken);
+    if (typeof balance === 'number') {
+      stella.textContent = `${balance} Stella`;
+    }
+  }
+</script>
