@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../layouts/baseLayout.astro';
+---
+<BaseLayout title="Mes boosters">
+  <h1>Mes boosters</h1>
+  <p id="status"></p>
+  <button id="collectButton">Collecter un booster</button>
+  <ul id="boosters"></ul>
+  <p id="reveal"></p>
+  <button id="nextButton" hidden>Suivante</button>
+</BaseLayout>
+
+<script>
+  import { collectBooster, getMyBoosters, openBooster } from '../lib/boosters';
+
+  const status = document.getElementById('status') as HTMLElement;
+  const collectButton = document.getElementById('collectButton') as HTMLButtonElement;
+  const boosterList = document.getElementById('boosters') as HTMLElement;
+  const reveal = document.getElementById('reveal') as HTMLElement;
+  const nextButton = document.getElementById('nextButton') as HTMLButtonElement;
+
+  // Jeton de connexion, sauvegardé par la page de connexion.
+  const accessToken = localStorage.getItem('accessToken');
+
+  // Nom français affiché pour chaque catégorie de carte.
+  const categoryLabel: Record<string, string> = {
+    campus: 'campus',
+    professors: 'professeur',
+    student_circle: 'cercle',
+    student_life: 'vie étudiante',
+  };
+
+  // Affiche les boosters possédés, avec un bouton « Ouvrir » pour chacun.
+  async function renderBoosters(token: string) {
+    const boosters = await getMyBoosters(token);
+    boosterList.replaceChildren();
+
+    if (!Array.isArray(boosters)) {
+      status.textContent = 'Session expirée, reconnecte-toi.';
+      return;
+    }
+    for (const booster of boosters) {
+      const item = document.createElement('li');
+      // Un booster de classe affiche le nom de sa classe, par exemple « Booster professeur ».
+      item.textContent = booster.category
+        ? `Booster ${categoryLabel[booster.category] ?? booster.category} `
+        : `${booster.booster_type.name} `;
+
+      const button = document.createElement('button');
+      button.textContent = 'Ouvrir';
+      button.addEventListener('click', async () => {
+        const cards = await openBooster(token, booster.id);
+        if (!Array.isArray(cards)) {
+          status.textContent = cards.message;
+          return;
+        }
+        showCards(cards);
+        renderBoosters(token);
+      });
+      item.append(button);
+      boosterList.appendChild(item);
+    }
+  }
+
+  // Montre les cartes une par une, avec le bouton « Suivante ».
+  function showCards(cards: { title: string; rarity: string }[]) {
+    let index = 0;
+    const showNext = () => {
+      const card = cards[index];
+      reveal.textContent = `${card.title} (${card.rarity})`;
+      index += 1;
+      nextButton.hidden = index >= cards.length;
+    };
+    nextButton.onclick = showNext;
+    showNext();
+  }
+
+  collectButton.addEventListener('click', async () => {
+    const response = await collectBooster(accessToken as string);
+    if (response && response.message) {
+      status.textContent = response.message;
+      return;
+    }
+    status.textContent = 'Booster reçu !';
+    renderBoosters(accessToken as string);
+  });
+
+  if (!accessToken) {
+    status.textContent = 'Connecte-toi pour voir tes boosters.';
+  } else {
+    renderBoosters(accessToken);
+  }
+</script>
